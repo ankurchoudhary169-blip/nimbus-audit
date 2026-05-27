@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nimbus Facility Audit — Accucare / Edge-2</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#1a1a1a;--ink2:#4a4a4a;--ink3:#888;
+  --surf:#ffffff;--surf2:#f7f6f3;--surf3:#eeecea;
+  --border:#e0ddd8;--border2:#c8c5c0;
+  --ok:#2a7a38;--ok-bg:#eaf4ec;
+  --nok:#b83232;--nok-bg:#fbeaea;
+  --warn:#8a5c00;--warn-bg:#fef6e4;
+  --blue:#1a4faa;--blue-bg:#eef3fc;
+  --r:8px;--r2:12px;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--surf2);color:var(--ink);font-size:15px;line-height:1.5;min-height:100vh}
+
+/* ── STICKY HEADER ── */
+.sticky{position:sticky;top:0;z-index:200;background:var(--surf);border-bottom:1px solid var(--border);padding:10px 0 8px}
+.sticky-inner{max-width:740px;margin:0 auto;padding:0 16px}
+.h-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.h-title{font-size:14px;font-weight:600;color:var(--ink)}
+.h-date{font-size:12px;color:var(--ink3);font-family:'DM Mono',monospace}
+.prog-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.prog-track{flex:1;height:4px;background:var(--surf3);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;width:0%;background:var(--blue);border-radius:2px;transition:width .3s}
+.prog-pct{font-size:12px;font-family:'DM Mono',monospace;color:var(--blue);min-width:32px;text-align:right}
+.pills{display:flex;gap:5px;flex-wrap:wrap}
+.pill{font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--border);background:var(--surf2);color:var(--ink3);cursor:pointer;font-family:'DM Mono',monospace;transition:all .15s}
+.pill.active{background:var(--blue-bg);border-color:var(--blue);color:var(--blue)}
+.pill.done{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+
+/* ── PAGE ── */
+.page{max-width:740px;margin:0 auto;padding:16px 16px 80px}
+
+/* ── SETUP BANNER ── */
+.banner{background:var(--blue-bg);border:1px solid #b3c8ee;border-radius:var(--r2);padding:14px 16px;margin-bottom:16px}
+.banner h3{font-size:13px;font-weight:600;color:var(--blue);margin-bottom:6px}
+.banner p{font-size:12px;color:var(--blue);line-height:1.7}
+.banner code{font-family:'DM Mono',monospace;font-size:11px;background:#d4e4f8;padding:1px 5px;border-radius:3px}
+.banner ol{padding-left:18px;margin-top:6px}
+.banner li{font-size:12px;color:var(--blue);margin-bottom:4px}
+
+/* ── CARDS ── */
+.card{background:var(--surf);border:1px solid var(--border);border-radius:var(--r2);margin-bottom:14px;overflow:hidden}
+.card-head{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.card-num{width:24px;height:24px;border-radius:50%;background:var(--surf3);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--ink3);font-family:'DM Mono',monospace;flex-shrink:0;transition:all .2s}
+.card-num.done{background:var(--ok-bg);color:var(--ok)}
+.card-title{font-size:14px;font-weight:600;color:var(--ink);flex:1}
+.badge{font-size:11px;padding:2px 8px;border-radius:20px;font-family:'DM Mono',monospace;background:var(--surf3);color:var(--ink3);white-space:nowrap}
+.badge.done{background:var(--ok-bg);color:var(--ok)}
+.badge.partial{background:var(--warn-bg);color:var(--warn)}
+
+/* ── SCORE BAR ── */
+.score-bar{display:none;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;padding:12px 16px;background:var(--surf2);border-bottom:1px solid var(--border)}
+.score-bar.visible{display:grid}
+.sc{text-align:center}
+.sc-num{font-size:20px;font-weight:600;font-family:'DM Mono',monospace;color:var(--ink)}
+.sc-lbl{font-size:10px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+
+/* ── FIELDS ── */
+.pad{padding:14px 16px}
+.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.field{display:flex;flex-direction:column;gap:3px}
+.flabel{font-size:11px;color:var(--ink3);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.finput{padding:7px 10px;font-size:14px;font-family:'DM Sans',sans-serif;border:1px solid var(--border2);border-radius:var(--r);background:var(--surf);color:var(--ink);outline:none;transition:border .15s;-webkit-appearance:none}
+.finput:focus{border-color:var(--blue)}
+textarea.finput{resize:vertical;min-height:70px}
+
+/* ── MANPOWER ── */
+.mp-block{padding:12px 16px;border-bottom:1px solid var(--border)}
+.block-lbl{font-size:10px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+.mp-hd{display:grid;grid-template-columns:1fr 70px 70px 82px;gap:6px;margin-bottom:4px}
+.mp-hd span{font-size:10px;color:var(--ink3);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.mp-hd span:not(:first-child){text-align:center}
+.mp-row{display:grid;grid-template-columns:1fr 70px 70px 82px;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--surf3)}
+.mp-row:last-child{border-bottom:none}
+.mp-role{font-size:13px;color:var(--ink)}
+.mp-con{font-size:12px;color:var(--ink3);text-align:center;font-family:'DM Mono',monospace}
+.mp-in{width:100%;padding:4px;font-size:13px;border:1px solid var(--border2);border-radius:5px;text-align:center;font-family:'DM Mono',monospace;background:var(--surf);color:var(--ink);-webkit-appearance:none}
+.mp-in:focus{outline:none;border-color:var(--blue)}
+.mp-tag{font-size:10px;padding:2px 7px;border-radius:20px;font-family:'DM Mono',monospace;text-align:center;font-weight:500}
+.mp-tag.full{background:var(--ok-bg);color:var(--ok)}
+.mp-tag.short{background:var(--nok-bg);color:var(--nok)}
+.mp-tag.absent{background:var(--nok-bg);color:var(--nok)}
+
+/* ── CHECKS ── */
+.checks-block{padding:6px 16px 10px}
+.chk-item{padding:10px 0;border-bottom:1px solid var(--surf3)}
+.chk-item:last-child{border-bottom:none}
+.chk-q{font-size:13px;color:var(--ink);margin-bottom:2px}
+.chk-hint{font-size:11px;color:var(--ink3);margin-bottom:7px}
+.btn-grp{display:flex;gap:5px;flex-wrap:wrap}
+.cbtn{padding:6px 14px;font-size:12px;font-weight:500;font-family:'DM Sans',sans-serif;border:1px solid var(--border2);border-radius:6px;cursor:pointer;background:var(--surf2);color:var(--ink2);transition:all .1s;-webkit-appearance:none}
+.cbtn:active{transform:scale(.97)}
+.cbtn.s-ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.cbtn.s-nok{background:var(--nok-bg);border-color:var(--nok);color:var(--nok)}
+.cbtn.s-na{background:var(--surf3);border-color:var(--border2);color:var(--ink3)}
+.remark{margin-top:6px;width:100%;padding:5px 9px;font-size:12px;font-family:'DM Sans',sans-serif;border:1px solid var(--border);border-radius:5px;background:var(--surf);color:var(--ink);outline:none}
+.remark:focus{border-color:var(--blue)}
+
+/* ── SUBMIT ── */
+.submit-card{background:var(--surf);border:1px solid var(--border);border-radius:var(--r2);padding:18px 16px;margin-top:6px}
+.submit-card h3{font-size:14px;font-weight:600;margin-bottom:4px}
+.submit-card p{font-size:12px;color:var(--ink3);margin-bottom:12px}
+.url-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.url-row input{flex:1;min-width:200px;padding:8px 10px;font-size:12px;font-family:'DM Mono',monospace;border:1px solid var(--border2);border-radius:var(--r);background:var(--surf);color:var(--ink);outline:none}
+.url-row input:focus{border-color:var(--blue)}
+.btn-submit{width:100%;padding:12px;font-size:14px;font-weight:600;font-family:'DM Sans',sans-serif;background:var(--blue);color:#fff;border:none;border-radius:var(--r);cursor:pointer;transition:opacity .15s}
+.btn-submit:hover{opacity:.88}
+.btn-submit:disabled{opacity:.5;cursor:not-allowed}
+.sub-status{font-size:13px;margin-top:10px;min-height:18px;text-align:center}
+.sub-status.ok{color:var(--ok)}
+.sub-status.err{color:var(--nok)}
+.sub-status.sending{color:var(--blue)}
+
+/* ── SETUP STEPS ── */
+.steps-card{background:var(--surf);border:1px solid var(--border);border-radius:var(--r2);padding:16px;margin-top:14px}
+.steps-card h3{font-size:13px;font-weight:600;margin-bottom:12px;color:var(--ink)}
+.step{display:flex;gap:10px;margin-bottom:12px}
+.step-num{width:22px;height:22px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:'DM Mono',monospace}
+.step-body{font-size:13px;color:var(--ink2);line-height:1.7;flex:1}
+.step-body strong{color:var(--ink)}
+.step-body code{font-family:'DM Mono',monospace;font-size:11px;background:var(--surf3);padding:1px 5px;border-radius:3px}
+.code-block{background:var(--surf3);border-radius:var(--r);padding:12px;font-family:'DM Mono',monospace;font-size:11px;color:var(--ink2);white-space:pre;overflow-x:auto;margin-top:8px;line-height:1.7;border:1px solid var(--border)}
+
+/* ── OVERALL SCORE ── */
+.overall-bar{background:var(--surf);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px;margin-bottom:14px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.ov-score{font-size:40px;font-weight:600;font-family:'DM Mono',monospace;color:var(--ink)}
+.ov-right{flex:1;min-width:120px}
+.ov-label{font-size:11px;color:var(--ink3);margin-bottom:3px}
+.ov-track{height:6px;background:var(--surf3);border-radius:3px;overflow:hidden;margin-bottom:6px}
+.ov-fill{height:100%;width:0%;border-radius:3px;transition:width .4s;background:var(--blue)}
+.ov-grade{font-size:13px;font-weight:500;color:var(--ink)}
+
+@media(max-width:500px){
+  .mp-hd,.mp-row{grid-template-columns:1fr 50px 50px 70px;font-size:12px}
+  .h-title{font-size:13px}
+  .ov-score{font-size:32px}
+}
+</style>
+</head>
+<body>
+
+<!-- STICKY PROGRESS HEADER -->
+<div class="sticky">
+  <div class="sticky-inner">
+    <div class="h-row">
+      <div class="h-title">Nimbus Facility Audit — Edge-2, Jaipur</div>
+      <div class="h-date" id="h-date">—</div>
+    </div>
+    <div class="prog-row">
+      <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+      <div class="prog-pct" id="prog-pct">0%</div>
+    </div>
+    <div class="pills">
+      <div class="pill active" id="pill-meta" onclick="goTo('s-meta')">Details</div>
+      <div class="pill" id="pill-tech" onclick="goTo('s-tech')">Technical</div>
+      <div class="pill" id="pill-sec" onclick="goTo('s-sec')">Security</div>
+      <div class="pill" id="pill-hk" onclick="goTo('s-hk')">Housekeeping</div>
+      <div class="pill" id="pill-svc" onclick="goTo('s-svc')">AMC & Compliance</div>
+      <div class="pill" id="pill-obs" onclick="goTo('s-obs')">Observations</div>
+    </div>
+  </div>
+</div>
+
+<div class="page">
+
+<!-- OVERALL SCORE -->
+<div class="overall-bar">
+  <div class="ov-score" id="ov-score">—</div>
+  <div class="ov-right">
+    <div class="ov-label">Overall audit score</div>
+    <div class="ov-track"><div class="ov-fill" id="ov-fill"></div></div>
+    <div class="ov-grade" id="ov-grade">Fill the form to calculate score</div>
+  </div>
+</div>
+
+<!-- ══ AUDIT DETAILS ══ -->
+<div class="card" id="s-meta">
+  <div class="card-head">
+    <div class="card-num" id="num-meta">0</div>
+    <div class="card-title">Audit details</div>
+    <div class="badge" id="badge-meta">Required</div>
+  </div>
+  <div class="pad">
+    <div class="field-grid">
+      <div class="field">
+        <div class="flabel">Audit date *</div>
+        <input class="finput" type="date" id="f-date" oninput="updateProgress()">
+      </div>
+      <div class="field">
+        <div class="flabel">Audit time *</div>
+        <input class="finput" type="time" id="f-time" oninput="updateProgress()">
+      </div>
+      <div class="field">
+        <div class="flabel">Auditor name *</div>
+        <input class="finput" type="text" id="f-auditor" placeholder="Full name" oninput="updateProgress()">
+      </div>
+      <div class="field">
+        <div class="flabel">Shift audited *</div>
+        <select class="finput" id="f-shift" onchange="updateProgress()">
+          <option value="">Select</option>
+          <option>A — 07:00 to 14:00</option>
+          <option>B — 14:00 to 21:00</option>
+          <option>C Night — 21:00 to 07:00</option>
+          <option>General — 10:00 to 18:00</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="flabel">Visit type</div>
+        <select class="finput" id="f-visit">
+          <option>Surprise / unannounced</option>
+          <option>Scheduled</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="flabel">Weather</div>
+        <select class="finput" id="f-weather">
+          <option>Clear</option>
+          <option>Cloudy</option>
+          <option>Rainy</option>
+          <option>Extreme heat</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TECHNICAL ══ -->
+<div class="card" id="s-tech">
+  <div class="card-head">
+    <div class="card-num" id="num-tech">1</div>
+    <div class="card-title">Technical team — manpower & operations</div>
+    <div class="badge" id="badge-tech">Not started</div>
+  </div>
+  <div class="score-bar" id="sb-tech">
+    <div class="sc"><div class="sc-num" id="sc-tech-pct" style="color:var(--blue)">—</div><div class="sc-lbl">Score</div></div>
+    <div class="sc"><div class="sc-num" id="sc-tech-ok" style="color:var(--ok)">0</div><div class="sc-lbl">OK</div></div>
+    <div class="sc"><div class="sc-num" id="sc-tech-nok" style="color:var(--nok)">0</div><div class="sc-lbl">Not OK</div></div>
+    <div class="sc"><div class="sc-num" id="sc-tech-mp">—</div><div class="sc-lbl">MP Match</div></div>
+  </div>
+  <div class="mp-block">
+    <div class="block-lbl">Manpower — contracted vs actual on ground</div>
+    <div class="mp-hd"><span>Role</span><span>Contract</span><span>Actual</span><span>Status</span></div>
+    <div id="mp-tech"></div>
+  </div>
+  <div class="checks-block" id="chk-tech"></div>
+</div>
+
+<!-- ══ SECURITY ══ -->
+<div class="card" id="s-sec">
+  <div class="card-head">
+    <div class="card-num" id="num-sec">2</div>
+    <div class="card-title">Security team — posts & performance</div>
+    <div class="badge" id="badge-sec">Not started</div>
+  </div>
+  <div class="score-bar" id="sb-sec">
+    <div class="sc"><div class="sc-num" id="sc-sec-pct" style="color:var(--blue)">—</div><div class="sc-lbl">Score</div></div>
+    <div class="sc"><div class="sc-num" id="sc-sec-ok" style="color:var(--ok)">0</div><div class="sc-lbl">OK</div></div>
+    <div class="sc"><div class="sc-num" id="sc-sec-nok" style="color:var(--nok)">0</div><div class="sc-lbl">Not OK</div></div>
+    <div class="sc"><div class="sc-num" id="sc-sec-mp">—</div><div class="sc-lbl">MP Match</div></div>
+  </div>
+  <div class="mp-block">
+    <div class="block-lbl">Post-wise headcount — walk to each post physically</div>
+    <div class="mp-hd"><span>Post / Role</span><span>Contract</span><span>Actual</span><span>Status</span></div>
+    <div id="mp-sec"></div>
+  </div>
+  <div class="checks-block" id="chk-sec"></div>
+</div>
+
+<!-- ══ HOUSEKEEPING ══ -->
+<div class="card" id="s-hk">
+  <div class="card-head">
+    <div class="card-num" id="num-hk">3</div>
+    <div class="card-title">Housekeeping & horticulture</div>
+    <div class="badge" id="badge-hk">Not started</div>
+  </div>
+  <div class="score-bar" id="sb-hk">
+    <div class="sc"><div class="sc-num" id="sc-hk-pct" style="color:var(--blue)">—</div><div class="sc-lbl">Score</div></div>
+    <div class="sc"><div class="sc-num" id="sc-hk-ok" style="color:var(--ok)">0</div><div class="sc-lbl">OK</div></div>
+    <div class="sc"><div class="sc-num" id="sc-hk-nok" style="color:var(--nok)">0</div><div class="sc-lbl">Not OK</div></div>
+    <div class="sc"><div class="sc-num" id="sc-hk-mp">—</div><div class="sc-lbl">MP Match</div></div>
+  </div>
+  <div class="mp-block">
+    <div class="block-lbl">HK staff deployment check</div>
+    <div class="mp-hd"><span>Role</span><span>Contract</span><span>Actual</span><span>Status</span></div>
+    <div id="mp-hk"></div>
+  </div>
+  <div class="checks-block" id="chk-hk"></div>
+</div>
+
+<!-- ══ AMC & COMPLIANCE ══ -->
+<div class="card" id="s-svc">
+  <div class="card-head">
+    <div class="card-num" id="num-svc">4</div>
+    <div class="card-title">AMC, services & statutory compliance</div>
+    <div class="badge" id="badge-svc">Not started</div>
+  </div>
+  <div class="score-bar" id="sb-svc">
+    <div class="sc"><div class="sc-num" id="sc-svc-pct" style="color:var(--blue)">—</div><div class="sc-lbl">Score</div></div>
+    <div class="sc"><div class="sc-num" id="sc-svc-ok" style="color:var(--ok)">0</div><div class="sc-lbl">OK</div></div>
+    <div class="sc"><div class="sc-num" id="sc-svc-nok" style="color:var(--nok)">0</div><div class="sc-lbl">Not OK</div></div>
+  </div>
+  <div class="checks-block" id="chk-svc"></div>
+</div>
+
+<!-- ══ OBSERVATIONS ══ -->
+<div class="card" id="s-obs">
+  <div class="card-head">
+    <div class="card-num" id="num-obs">5</div>
+    <div class="card-title">Observations & action demanded</div>
+    <div class="badge" id="badge-obs">Optional</div>
+  </div>
+  <div class="pad">
+    <div class="field-grid" style="grid-template-columns:1fr">
+      <div class="field">
+        <div class="flabel">Key observations (what you saw on ground)</div>
+        <textarea class="finput" id="f-obs" placeholder="Describe specific issues — absent staff names, exact locations that are unclean, broken equipment, non-compliance found. Be precise."></textarea>
+      </div>
+      <div class="field">
+        <div class="flabel">Action points raised to Nimbus on site</div>
+        <textarea class="finput" id="f-actions" placeholder="What was demanded verbally or in writing? Include timelines communicated."></textarea>
+      </div>
+      <div class="field">
+        <div class="flabel">Commercial / penalty implication</div>
+        <textarea class="finput" id="f-penalty" placeholder="e.g. 2 guards absent × ₹800/day = ₹1,600 deductible. 1 HK staff short = ₹X. Note shortfalls that trigger SLA deductions."></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SUBMIT ══ -->
+<div class="submit-card" id="s-submit">
+  <h3>Submit audit to Google Sheets</h3>
+  <p>Paste your Google Apps Script Web App URL below. Every submission adds one new row to your sheet automatically.</p>
+  <div class="url-row">
+    <input type="url" id="sheet-url" placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec">
+  </div>
+  <button class="btn-submit" id="btn-sub" onclick="submitAudit()">Submit audit report →</button>
+  <div class="sub-status" id="sub-status"></div>
+</div>
+
+<!-- ══ SETUP INSTRUCTIONS ══ -->
+<div class="steps-card">
+  <h3>Google Sheets setup — one time, takes 5 minutes</h3>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-body">
+      Go to <strong>sheets.google.com</strong> and create a new blank spreadsheet.
+      Name it <code>Nimbus Audit Log</code>.
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-body">
+      In the sheet, click the top menu: <strong>Extensions → Apps Script</strong>.
+      A new tab will open with a code editor.
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-body">
+      Delete everything in the editor. Paste this code exactly:
+      <div class="code-block">function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    var data = JSON.parse(e.postData.contents);
+    var keys = Object.keys(data);
+    var vals = Object.values(data);
+
+    // Write header row only once
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(keys);
+      sheet.getRange(1, 1, 1, keys.length)
+           .setFontWeight("bold")
+           .setBackground("#1a4faa")
+           .setFontColor("#ffffff");
+      sheet.setFrozenRows(1);
+    }
+    sheet.appendRow(vals);
+
+    return ContentService
+      .createTextOutput(JSON.stringify({status: "ok"}))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch(err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({status: "error", message: err.toString()}))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-body">
+      Click <strong>Deploy → New deployment</strong>.<br>
+      Click the gear icon next to "Type" and select <strong>Web app</strong>.<br>
+      Set <strong>Execute as: Me</strong>.<br>
+      Set <strong>Who has access: Anyone</strong>.<br>
+      Click <strong>Deploy</strong> and sign in with your Google account when prompted.
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">5</div>
+    <div class="step-body">
+      After deployment, Google gives you a <strong>Web App URL</strong>. It looks like:<br>
+      <code>https://script.google.com/macros/s/ABC123.../exec</code><br><br>
+      Copy this URL. Paste it into the "Submit audit" box above. You are done.
+      Every audit submitted from this form will appear as a new row in your sheet.
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">6</div>
+    <div class="step-body">
+      <strong>To share this form with your team:</strong> Upload this HTML file to OneDrive.
+      Right-click → Share → Anyone with the link can view. Send that link on WhatsApp.
+      They open it on their phone browser and fill it. No app, no login needed.
+    </div>
+  </div>
+</div>
+
+</div><!-- end page -->
+
+<script>
+// ═══════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════
+var MP = {
+  tech:[
+    {r:'Technical supervisor',c:1},
+    {r:'HVAC operator',c:1},
+    {r:'MST (multi-skilled technician)',c:1},
+    {r:'Plumber',c:1},
+    {r:'Facility manager (general shift)',c:1},
+    {r:'STP operator (shift A)',c:1},
+    {r:'Fire technician (shift A)',c:1},
+    {r:'Painter (general shift)',c:1},
+    {r:'Technical assistant / helper',c:1}
+  ],
+  sec:[
+    {r:'Security supervisor',c:1},
+    {r:'Main entry gate 1',c:1},
+    {r:'Gate 3 — vehicle entry',c:1},
+    {r:'Gate 4 — vehicle exit',c:1},
+    {r:'Basement 1 ramp guard',c:1},
+    {r:'Basement 2 ramp guard (day)',c:1},
+    {r:'Patrolling guard (day shift)',c:1},
+    {r:'Lady guard — ground floor',c:1},
+    {r:'Total guards (day: 7 / night: 5)',c:7}
+  ],
+  hk:[
+    {r:'HK supervisor',c:1},
+    {r:'HK staff — outer area',c:2},
+    {r:'HK staff — staircases & glass',c:2},
+    {r:'HK staff — washrooms & utility',c:2},
+    {r:'Gardeners (general shift)',c:2}
+  ]
+};
+
+var CHECKS = {
+  tech:[
+    {q:'Control room manned and attentive at all times',h:'Help desk / fire officer present at post; not away from station',w:3},
+    {q:'HVAC systems fully operational',h:'Cooling tower, AHUs, FCUs running; no alarm conditions on panel',w:4},
+    {q:'STP operational — daily log updated',h:'Inlet/outlet parameters within norms; logbook entries current',w:3},
+    {q:'Electrical panels — no open covers or unreported tripped breakers',h:'LT panel, APFC checked; all breakers normal',w:4},
+    {q:'DG sets ready for operation — fuel level adequate',h:'Fuel level OK; last service entry in DG logbook',w:3},
+    {q:'All 4 lifts functional — no pending breakdown',h:'Lift operating normally; last service date visible inside lift',w:3},
+    {q:'Fire detection system active — panel showing normal',h:'No isolated detectors; suppression systems pressurised',w:4},
+    {q:'PPE compliance by all technical staff on duty',h:'Correct PPE for each role observed; no violations',w:2},
+    {q:'Shift handover register signed for current and previous shift',h:'Both outgoing and incoming staff signatures present',w:2},
+    {q:'All planned maintenance activities on schedule this month',h:'AMC log checked; no overdue items for current month',w:3},
+    {q:'Active breakdown register updated with start time and status',h:'Any ongoing breakdown logged with date, time, nature, and current status',w:2},
+    {q:'Overhead water tank cleaning within last 6 months',h:'Tank cleaning record visible in maintenance file',w:2}
+  ],
+  sec:[
+    {q:'All contracted posts physically manned — no ghost guards',h:'Walk to each post personally; verify person is present and alert',w:5},
+    {q:'Security supervisor active and mobile — not seated idle',h:'Supervisor actively managing floor, not confined to chair',w:3},
+    {q:'Visitor register current — no gaps in entries',h:'Sign-in and sign-out entries complete; time fields filled',w:3},
+    {q:'Vehicle entry-exit log fully up to date',h:'All vehicles logged with registration number, purpose, and time',w:3},
+    {q:'CCTV monitoring active — no cameras offline',h:'Live feed visible at control point; check for blind spots or black screens',w:4},
+    {q:'Security gadgets issued and functional',h:'Walkie-talkies, DFMD, batons per Striker contract checklist',w:2},
+    {q:'Guards in proper full uniform — clean, ID displayed',h:'Full Striker uniform; no casual dress on duty anywhere',w:2},
+    {q:'No unauthorised persons found on premises',h:'Spot check of basement, terrace, utility areas, fire exit corridors',w:3},
+    {q:'Emergency escalation list displayed at gate',h:'Fire, police, building emergency contacts visible at main gate',w:2},
+    {q:'Night patrol log completed (check if night shift)',h:'Hourly rounds signed in patrol register; no gaps',w:2}
+  ],
+  hk:[
+    {q:'Main lobby and lift lobby — clean, no litter or stains',h:'Common area, entry, corridors; no debris or marks on floor',w:4},
+    {q:'Washrooms — clean, no odour, consumables stocked',h:'Soap, tissue, bin liners present; odour-free; no water leaks',w:4},
+    {q:'Staircase and glass surfaces — dust and fingerprint free',h:'No dust, fingerprints, or water marks on glass panels and stairs',w:3},
+    {q:'Basement parking — swept, no debris or oil stains',h:'Basement 1 and 2 observed; oil stains and garbage checked',w:3},
+    {q:'Garbage bins emptied — no overflow in open areas',h:'Waste not accumulated; bin liners changed; no loose garbage',w:3},
+    {q:'HK equipment present and actively in use',h:'Mop trolley, scrubbing machine, caddy visible and being used',w:2},
+    {q:'HK supervisor duty register signed for today',h:'Area-wise sign-off entries by supervisor present for today',w:2},
+    {q:'Garden well-maintained — watered, healthy plants, no litter',h:'Plants healthy; irrigation done today; litter-free garden area',w:3},
+    {q:'Horticulture equipment accounted for in store',h:'Hedge cutter, digging tools, dunlop pipe, spades present',w:1},
+    {q:'Specialised floor polishing on monthly schedule (Teronova)',h:'Teronova polishing log present; last done date within schedule',w:2},
+    {q:'Facade cleaning on quarterly cycle — within 90 days',h:'Last done date in register; next due date not passed',w:2},
+    {q:'Pest control log updated — within 30 days for general area',h:'General pest control certificate or log entry visible and current',w:2}
+  ],
+  svc:[
+    {q:'AMC vendor visit logs updated for all major systems',h:'HVAC, fire, lift, DG, CCTV — all service logbooks checked and current',w:4},
+    {q:'Fire extinguishers refilled and tagged within validity',h:'Date tags on all extinguishers in common areas checked',w:4},
+    {q:'Lift internal audit certificate current and displayed',h:'Certificate valid and visible; last service within 30 days',w:3},
+    {q:'DG B&C check kit and oil change log current',h:'Annual kit schedule on track; oil change record present',w:3},
+    {q:'Insurance documents available on site',h:'Building structure, equipment breakdown, glass facade, third party policies',w:2},
+    {q:'Statutory compliance file maintained — labour, PF, ESIC',h:'Labour license, PF and ESIC records, latest filings visible',w:3},
+    {q:'Stack emission and DG noise test certificate valid',h:'Certificate date within required validity period',w:2},
+    {q:'STP daily log maintained — discharge within permitted norms',h:'90 KLD capacity; inlet/outlet parameters logged daily',w:3},
+    {q:'Water softener and treatment plant operational',h:'Salt level adequate; regeneration schedule; log maintained',w:2},
+    {q:'Electricity consumption — daily unit readings entered in log',h:'Any abnormal consumption spike flagged to management',w:2},
+    {q:'Management team internet and telephone fully functional',h:'Connectivity tested at help desk and control room',w:1},
+    {q:'Log books and stationery stock adequate for operations',h:'Sufficient registers available; no operational activity hampered by shortage',w:1}
+  ]
+};
+
+var SECS = ['tech','sec','hk','svc'];
+var ratings = {};
+var remarks = {};
+var mpActual = {};
+
+// ═══════════════════════════════════════════════════
+// BUILD UI
+// ═══════════════════════════════════════════════════
+function buildMP(key) {
+  var cont = document.getElementById('mp-'+key);
+  MP[key].forEach(function(item, i) {
+    var id = 'mp_'+key+'_'+i;
+    mpActual[id] = null;
+    var row = document.createElement('div');
+    row.className = 'mp-row';
+    row.innerHTML =
+      '<div class="mp-role">'+item.r+'</div>'+
+      '<div class="mp-con">'+item.c+'</div>'+
+      '<div><input class="mp-in" type="number" min="0" max="20" placeholder="?" id="'+id+'" oninput="onMP(\''+id+'\','+item.c+',\''+key+'\')"></div>'+
+      '<div class="mp-tag" id="'+id+'_tag">—</div>';
+    cont.appendChild(row);
+  });
+}
+
+function buildChecks(key) {
+  var cont = document.getElementById('chk-'+key);
+  CHECKS[key].forEach(function(c, i) {
+    var id = key+'_'+i;
+    ratings[id] = null;
+    remarks[id] = '';
+    var div = document.createElement('div');
+    div.className = 'chk-item';
+    div.innerHTML =
+      '<div class="chk-q">'+c.q+'</div>'+
+      '<div class="chk-hint">'+c.h+'</div>'+
+      '<div class="btn-grp">'+
+        '<button class="cbtn" id="'+id+'_ok" onclick="setR(\''+id+'\',\'ok\')">✓ OK</button>'+
+        '<button class="cbtn" id="'+id+'_nok" onclick="setR(\''+id+'\',\'nok\')">✗ Not OK</button>'+
+        '<button class="cbtn" id="'+id+'_na" onclick="setR(\''+id+'\',\'na\')">— N/A</button>'+
+      '</div>'+
+      '<input class="remark" placeholder="Add remark (optional)" onchange="remarks[\''+id+'\']=this.value">';
+    cont.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// INTERACTIONS
+// ═══════════════════════════════════════════════════
+function onMP(id, contracted, key) {
+  var val = parseInt(document.getElementById(id).value);
+  var tag = document.getElementById(id+'_tag');
+  mpActual[id] = isNaN(val) ? null : val;
+  if (isNaN(val)) {
+    tag.textContent = '—'; tag.className = 'mp-tag';
+  } else if (val >= contracted) {
+    tag.textContent = 'Full'; tag.className = 'mp-tag full';
+  } else if (val > 0) {
+    tag.textContent = 'Short '+(contracted - val); tag.className = 'mp-tag short';
+  } else {
+    tag.textContent = 'Absent'; tag.className = 'mp-tag absent';
+  }
+  updateScores();
+}
+
+function setR(id, val) {
+  ratings[id] = val;
+  ['ok','nok','na'].forEach(function(v) {
+    var b = document.getElementById(id+'_'+v);
+    b.className = 'cbtn' + (v === val ? ' s-'+v : '');
+  });
+  updateScores();
+}
+
+// ═══════════════════════════════════════════════════
+// SCORING
+// ═══════════════════════════════════════════════════
+function getSecData(key) {
+  var chks = CHECKS[key] || [];
+  var ok=0, nok=0, na=0, earnedW=0, totalW=0;
+  chks.forEach(function(c, i) {
+    var r = ratings[key+'_'+i];
+    if (r === 'ok')  { ok++; earnedW += c.w; totalW += c.w; }
+    else if (r === 'nok') { nok++; totalW += c.w; }
+    else if (r === 'na')  { na++; }
+  });
+  var pct = totalW > 0 ? Math.round(earnedW / totalW * 100) : null;
+  return { ok:ok, nok:nok, na:na, answered:ok+nok, total:chks.length, pct:pct, earnedW:earnedW, totalW:totalW };
+}
+
+function getMPMatch(key) {
+  var items = MP[key] || [];
+  if (!items.length) return null;
+  var matched=0, filled=0;
+  items.forEach(function(item, i) {
+    var id = 'mp_'+key+'_'+i;
+    var v = mpActual[id];
+    if (v !== null) { filled++; if (v >= item.c) matched++; }
+  });
+  return filled ? Math.round(matched/filled*100)+'%' : null;
+}
+
+function updateScores() {
+  var grandE=0, grandT=0, totalAns=0, totalChks=0;
+
+  SECS.forEach(function(key) {
+    var d = getSecData(key);
+    var mpM = getMPMatch(key);
+    totalAns += d.answered; totalChks += d.total;
+    if (d.totalW > 0) { grandE += d.earnedW; grandT += d.totalW; }
+
+    var sb = document.getElementById('sb-'+key);
+    if (d.answered > 0 || mpM) sb.className = 'score-bar visible';
+
+    var el = function(id){ return document.getElementById(id); };
+    if (el('sc-'+key+'-pct')) el('sc-'+key+'-pct').textContent = d.pct !== null ? d.pct+'%' : '—';
+    if (el('sc-'+key+'-ok'))  el('sc-'+key+'-ok').textContent  = d.ok;
+    if (el('sc-'+key+'-nok')) el('sc-'+key+'-nok').textContent = d.nok;
+    if (el('sc-'+key+'-mp'))  el('sc-'+key+'-mp').textContent  = mpM || '—';
+
+    var badge = el('badge-'+key);
+    var num   = el('num-'+key);
+    var pill  = el('pill-'+key);
+    if (d.answered === 0 && !mpM) {
+      badge.textContent = 'Not started'; badge.className = 'badge';
+    } else if (d.answered < d.total) {
+      badge.textContent = d.answered+'/'+d.total+' done'; badge.className = 'badge partial';
+      pill.className = 'pill active';
+    } else {
+      badge.textContent = 'Done — '+(d.pct !== null ? d.pct+'%' : '?'); badge.className = 'badge done';
+      num.className = 'card-num done'; pill.className = 'pill done';
+    }
+  });
+
+  var overall = grandT > 0 ? Math.round(grandE / grandT * 100) : null;
+  var metaDone = document.getElementById('f-date').value &&
+                 document.getElementById('f-auditor').value &&
+                 document.getElementById('f-shift').value;
+
+  var totalItems = totalChks + 4;
+  var filled = (metaDone ? 4 : 0) + totalAns;
+  var pct2 = Math.round(filled / totalItems * 100);
+  document.getElementById('prog-fill').style.width = pct2 + '%';
+  document.getElementById('prog-pct').textContent = pct2 + '%';
+
+  var mbadge = document.getElementById('badge-meta');
+  if (metaDone) {
+    mbadge.textContent = 'Done'; mbadge.className = 'badge done';
+    document.getElementById('num-meta').className = 'card-num done';
+    document.getElementById('pill-meta').className = 'pill done';
+  }
+
+  if (overall !== null) {
+    document.getElementById('ov-score').textContent = overall + '%';
+    document.getElementById('ov-fill').style.width = overall + '%';
+    var color = overall >= 85 ? '#2a7a38' : overall >= 65 ? '#8a5c00' : '#b83232';
+    document.getElementById('ov-fill').style.background = color;
+    document.getElementById('ov-score').style.color = color;
+    var grade = overall >= 85 ? 'Satisfactory — services meeting contract' :
+                overall >= 65 ? 'Needs improvement — raise with Nimbus' :
+                'Critical — formal notice required';
+    document.getElementById('ov-grade').textContent = grade;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// SUBMIT
+// ═══════════════════════════════════════════════════
+function buildPayload() {
+  var now = new Date();
+  var row = {};
+  row['Submitted at']   = now.toISOString();
+  row['Audit date']     = document.getElementById('f-date').value;
+  row['Audit time']     = document.getElementById('f-time').value;
+  row['Auditor name']   = document.getElementById('f-auditor').value;
+  row['Shift']          = document.getElementById('f-shift').value;
+  row['Visit type']     = document.getElementById('f-visit').value;
+  row['Weather']        = document.getElementById('f-weather').value;
+
+  var secNames = {tech:'Technical', sec:'Security', hk:'Housekeeping', svc:'AMC & Compliance'};
+  SECS.forEach(function(key) {
+    var d = getSecData(key);
+    var label = secNames[key];
+    row[label+' — Score %'] = d.pct !== null ? d.pct+'%' : '—';
+    row[label+' — OK']      = d.ok;
+    row[label+' — Not OK']  = d.nok;
+    row[label+' — N/A']     = d.na;
+
+    if (MP[key]) {
+      MP[key].forEach(function(item, i) {
+        var id = 'mp_'+key+'_'+i;
+        var v = mpActual[id];
+        row[label+' MP: '+item.r] = (v !== null ? v : '—') + ' / ' + item.c;
+      });
+    }
+    CHECKS[key].forEach(function(c, i) {
+      var id = key+'_'+i;
+      var r = ratings[id] || '—';
+      var rem = remarks[id] || '';
+      row[label+': '+c.q] = r + (rem ? ' | '+rem : '');
+    });
+  });
+
+  row['Observations']         = document.getElementById('f-obs').value;
+  row['Action points']        = document.getElementById('f-actions').value;
+  row['Commercial / penalty'] = document.getElementById('f-penalty').value;
+
+  // Overall
+  var scores = SECS.map(function(k){ return getSecData(k); }).filter(function(d){ return d.pct !== null; });
+  var avg = scores.length ? Math.round(scores.reduce(function(s,d){return s+d.pct;},0)/scores.length) : '—';
+  row['OVERALL SCORE %'] = avg + (typeof avg === 'number' ? '%' : '');
+
+  return row;
+}
+
+function submitAudit() {
+  var url = document.getElementById('sheet-url').value.trim();
+  var status = document.getElementById('sub-status');
+  var btn = document.getElementById('btn-sub');
+
+  if (!url) {
+    status.textContent = 'Paste your Google Apps Script URL first.';
+    status.className = 'sub-status err'; return;
+  }
+  if (!document.getElementById('f-date').value || !document.getElementById('f-auditor').value) {
+    status.textContent = 'Please fill audit date and auditor name before submitting.';
+    status.className = 'sub-status err'; return;
+  }
+
+  btn.disabled = true;
+  status.textContent = 'Sending to Google Sheets…';
+  status.className = 'sub-status sending';
+
+  var payload = buildPayload();
+
+  fetch(url, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function() {
+    status.textContent = '✓ Audit saved to Google Sheets. You may close this page.';
+    status.className = 'sub-status ok';
+    btn.textContent = 'Submitted ✓';
+    btn.style.background = '#2a7a38';
+  }).catch(function(err) {
+    status.textContent = 'Error: ' + err.message + '. Check the URL and try again.';
+    status.className = 'sub-status err';
+    btn.disabled = false;
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════════════════
+function goTo(id) {
+  var el = document.getElementById(id);
+  if (el) {
+    var y = el.getBoundingClientRect().top + window.scrollY - 115;
+    window.scrollTo({ top: y, behavior: 'smooth' });
+  }
+}
+
+function updateProgress() { updateScores(); }
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+SECS.forEach(function(k) { if (MP[k]) buildMP(k); buildChecks(k); });
+
+var now = new Date();
+document.getElementById('f-date').value = now.toISOString().slice(0,10);
+document.getElementById('f-time').value =
+  String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+document.getElementById('h-date').textContent =
+  now.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+
+updateScores();
+</script>
+</body>
+</html>
